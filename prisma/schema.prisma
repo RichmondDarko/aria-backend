@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String             @id @default(uuid())
+  email             String             @unique
+  passwordHash      String
+  displayName       String?
+  timezone          String             @default("UTC")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  alerts            Alert[]
+  watchlistItems    WatchlistItem[]
+  journalEntries    JournalEntry[]
+  calendarNotes     CalendarNote[]
+  settings          Settings?
+  connectedAccounts ConnectedAccount[]
+
+  @@map("users")
+}
+
+enum AlertCondition {
+  PRICE_ABOVE
+  PRICE_BELOW
+  RSI_ABOVE
+  RSI_BELOW
+  BREAKOUT_ABOVE
+}
+
+model Alert {
+  id        String         @id @default(uuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol    String
+  condition AlertCondition
+  value     Float
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+
+  @@index([userId])
+  @@map("alerts")
+}
+
+model WatchlistItem {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol    String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, symbol])
+  @@map("watchlist_items")
+}
+
+model JournalEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  mood      String
+  notes     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("journal_entries")
+}
+
+model CalendarNote {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  note      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@map("calendar_notes")
+}
+
+model Settings {
+  id                  String  @id @default(uuid())
+  userId              String  @unique
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  theme               String  @default("dark")
+  compactMode         Boolean @default(false)
+  reduceMotion        Boolean @default(false)
+
+  experienceLevel     String  @default("Beginner")
+  riskPerTradePct      Float?
+  baseCurrency        String  @default("USD")
+  defaultLotSize      Float?
+
+  notifyPriceAlerts   Boolean @default(true)
+  notifyNews          Boolean @default(false)
+  notifyInsights      Boolean @default(true)
+  notifyWeeklySummary Boolean @default(false)
+
+  @@map("settings")
+}
+
+enum ConnectionStatus {
+  NOT_CONNECTED
+  PENDING
+  CONNECTED
+}
+
+model ConnectedAccount {
+  id           String           @id @default(uuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String
+  status       ConnectionStatus @default(NOT_CONNECTED)
+  connectedAt  DateTime?
+  createdAt    DateTime         @default(now())
+
+  @@unique([userId, provider])
+  @@map("connected_accounts")
+}

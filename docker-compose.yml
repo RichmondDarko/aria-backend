@@ -1,0 +1,38 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aria
+      POSTGRES_PASSWORD: aria_password
+      POSTGRES_DB: aria_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - aria_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aria -d aria_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: "postgresql://aria:aria_password@postgres:5432/aria_db?schema=public"
+      JWT_SECRET: "replace-this-with-a-long-random-string"
+      JWT_EXPIRES_IN: "7d"
+      FRONTEND_ORIGIN: "http://localhost:5173"
+    ports:
+      - "4000:4000"
+
+volumes:
+  aria_postgres_data:
